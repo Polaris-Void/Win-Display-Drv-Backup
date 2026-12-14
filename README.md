@@ -16,8 +16,8 @@ English | [فارسی](README.FA.md)
 
 Graphics driver updates sometimes go wrong: black screens, lower performance, broken control panels, or a clean Windows install with no working GPU driver. **Display Driver Backup & Restore** gives you a simple safety net.
 
-- `Backup_Display_Driver.bat` exports your currently installed third-party **Display class** drivers (NVIDIA, AMD, Intel, etc.) into a local folder.
-- `Restore_Display_Driver.bat` reinstalls those saved drivers whenever you need them.
+- `Backup.bat` exports your currently installed third-party **Display class** drivers (NVIDIA, AMD, Intel, etc.) into a local folder.
+- `Restore.bat` reinstalls those saved drivers whenever you need them.
 
 No installation, no extra tools, no dependencies. Everything uses components already built into Windows.
 
@@ -44,13 +44,13 @@ No installation, no extra tools, no dependencies. Everything uses components alr
 ### 1. Back up your current driver
 
 1. Download or clone this repository.
-2. Double-click **`Backup_Display_Driver.bat`**.
+2. Double-click **`Backup.bat`**.
 3. Accept the UAC prompt.
 4. Wait for `[SUCCESS] Display drivers backed up successfully.`
 
 ### 2. Restore it later
 
-1. Double-click **`Restore_Display_Driver.bat`**.
+1. Double-click **`Restore.bat`**.
 2. Accept the UAC prompt.
 3. Wait for `[SUCCESS] Display drivers restored successfully.`
 4. **Restart your computer** to apply the changes.
