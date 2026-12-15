@@ -1,6 +1,6 @@
 <div align="center">
 
-# Display Driver Backup & Restore
+# پشتیبان‌گیری و بازیابی درایورهای نمایشگر (Display Driver Backup & Restore)
 
 **اسکریپت‌های بچ تک‌کلیکی ویندوز برای پشتیبان‌گیری و بازیابی درایور کارت گرافیک (Display) با PnPUtil**
 
