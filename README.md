@@ -1,10 +1,15 @@
 <div align="center">
 
-# Display Driver Backup & Restore
+# Win-Display-Drv-Backup
 
-**One-click Windows batch scripts to back up and restore third-party display (GPU) drivers using PnPUtil.**
+**Back up and restore your GPU/display drivers with two double-clicks — native PnPUtil, nothing to install.**
 
-![Language](https://img.shields.io/badge/language-Batch%20%2B%20PowerShell-4EAA25?logo=powershell&logoColor=white)
+`Backup.bat` exports every third-party Display-class driver package from the Windows driver store to `C:\Backup_Display_Driver`; `Restore.bat` installs them back with `pnputil /add-driver … /install`. The pair is made for the classic ritual: clean Windows reinstall, no internet yet, and a graphics driver that is already on disk.
+
+[![offline 100%](https://img.shields.io/badge/offline-100%25-0b7d72)](#privacy)
+[![zero dependencies](https://img.shields.io/badge/dependencies-0-2ea44f)](#requirements)
+[![no telemetry](https://img.shields.io/badge/telemetry-none-0b7d72)](#privacy)
+[![Apache 2.0 license](https://img.shields.io/badge/license-Apache--2.0-blue)](#license)
 
 English | [فارسی](README.FA.md)
 
@@ -12,108 +17,90 @@ English | [فارسی](README.FA.md)
 
 ---
 
-## Overview
 
-Graphics driver updates sometimes go wrong: black screens, lower performance, broken control panels, or a clean Windows install with no working GPU driver. **Display Driver Backup & Restore** gives you a simple safety net.
+## What it does
 
-- `Backup.bat` exports your currently installed third-party **Display class** drivers (NVIDIA, AMD, Intel, etc.) into a local folder.
-- `Restore.bat` reinstalls those saved drivers whenever you need them.
+- **Backup** — asks Windows (via `Get-WindowsDriver -Online`) for installed
+  driver packages in the **Display** class (GUID
+  `{4d36e968-e325-11ce-bfc1-08002be10318}`) that are third-party (`oem*.inf`),
+  then exports each one with `pnputil /export-driver` into
+  `%SystemDrive%\Backup_Display_Driver` (usually `C:\Backup_Display_Driver`).
+  In-box Microsoft basic display drivers are intentionally skipped.
+- **Restore** — verifies the backup folder exists and contains `.inf`
+  files, then installs every package under it (subfolders included) with
+  `pnputil /add-driver … /subdirs /install`.
 
-No installation, no extra tools, no dependencies. Everything uses components already built into Windows.
+Both scripts self-elevate (UAC), print per-driver status, distinguish
+“no third-party display drivers found” from real errors, and close after
+5 seconds.
 
 ## Features
 
-- One-click operation: just double-click the script
-- Automatic Administrator elevation (UAC prompt), no need to "Run as administrator" manually
-- Exports **only** third-party Display class drivers (`oem*.inf`), not your whole driver store
-- Restore installs every driver package found in the backup folder, including subfolders
-- Clear status messages (`[INFO]`, `[WARN]`, `[ERROR]`, `[SUCCESS]`) and meaningful exit codes
-- Works offline
-- Plain text scripts you can read and audit in a minute
+- Display-class only — no bloated full-driver-store dump
+- Native tools only: `pnputil` + PowerShell's `Get-WindowsDriver`
+- Clear exit reporting: success / none found / failure with code
+- Restore validates the backup before touching anything
+- Fully offline; the backup is plain driver packages you can copy anywhere
 
+<a name="requirements"></a>
 ## Requirements
 
-| Requirement | Details |
-|---|---|
-| Operating system | Windows 10 or Windows 11 |
-| Permissions | Administrator (requested automatically) |
-| Tools | `pnputil` and Windows PowerShell 5.1 (both included with Windows) |
+Windows 10/11 with PowerShell (built in) and administrator rights
+(requested via UAC). Backup needs a third-party GPU driver installed;
+restore needs the backup folder at `C:\Backup_Display_Driver`.
 
-## Quick Start
+## Usage
 
-### 1. Back up your current driver
+1. **Before** reinstalling Windows (or swapping GPUs): run `Backup.bat`,
+   approve UAC, and wait for `[SUCCESS]`.
+2. Copy `C:\Backup_Display_Driver` somewhere safe — another drive or USB.
+   A backup on the partition you are about to format is not a backup.
+3. **After** the reinstall: put the folder back at
+   `C:\Backup_Display_Driver`, run `Restore.bat`, approve UAC.
+4. Restart Windows so the restored display driver takes over.
 
-1. Download or clone this repository.
-2. Double-click **`Backup.bat`**.
-3. Accept the UAC prompt.
-4. Wait for `[SUCCESS] Display drivers backed up successfully.`
+> ⚠️ **Restore installs every `.inf` under the backup folder.** Only put
+> driver packages there that you trust and that match your hardware.
+> Driver packages are kernel-level code — treat the backup folder like an
+> installer you downloaded.
 
-### 2. Restore it later
+## Exactly what changes
 
-1. Double-click **`Restore.bat`**.
-2. Accept the UAC prompt.
-3. Wait for `[SUCCESS] Display drivers restored successfully.`
-4. **Restart your computer** to apply the changes.
+<table width="100%">
+<thead><tr><th align="left">Script</th><th align="left">Effect</th></tr></thead>
+<tbody>
+<tr><td align="left"><code>Backup.bat</code></td><td align="left">Creates <code>C:\Backup_Display_Driver</code> if needed; exports third-party Display driver packages into it. Installs/uninstalls nothing</td></tr>
+<tr><td align="left"><code>Restore.bat</code></td><td align="left">Adds and installs all driver packages under that folder into the driver store; a restart is recommended</td></tr>
+<tr><td align="left">Registry / settings</td><td align="left">Only what Windows itself writes when a driver is installed</td></tr>
+</tbody></table>
 
-## Backup Location
+## Undo
 
-Both scripts use the same fixed folder on your system drive:
+There is nothing to undo after a backup (delete the folder). After a
+restore, remove the driver the normal Windows way — Device Manager →
+Display adapters → Uninstall device (tick “attempt to remove the driver”
+to also drop the package), or `pnputil /delete-driver oemXX.inf /uninstall`.
 
-```
-%SystemDrive%\Backup_Display_Driver
-```
+## FAQ
 
-On most PCs this is `C:\Backup_Display_Driver`.
+**Does it back up all drivers?** No — Display class only, third-party
+packages only. That is the point: small, fast, exactly the GPU driver.
 
-> **Reinstalling Windows?** Copy this folder to a USB drive or another disk *before* formatting, then copy it back to the same path on the new installation and run the restore script.
+**“No third-party Display class drivers found”?** Your GPU is running on
+the in-box Microsoft Basic Display Adapter; there is nothing to export.
 
-To use a different location, edit this line at the top of **both** scripts:
+**Can I restore on a different PC / GPU?** The packages will install, but
+a driver for different hardware simply won't bind. Back up per machine.
 
-```bat
-set "BACKUP_DIR=%SystemDrive%\Backup_Display_Driver"
-```
+<a name="privacy"></a>
+## Privacy
 
-## How It Works
+Fully offline. No network requests, no telemetry — `pnputil` and
+PowerShell run locally, and the backup never leaves your disk unless you
+copy it.
 
-**Backup**
+## License
 
-1. Checks for Administrator rights and re-launches itself elevated if needed.
-2. Creates the backup folder if it does not exist.
-3. Uses PowerShell's `Get-WindowsDriver -Online` to list installed third-party drivers whose class is *Display* (GUID `{4d36e968-e325-11ce-bfc1-08002be10318}`).
-4. Exports each one with `pnputil /export-driver`.
-
-**Restore**
-
-1. Checks for Administrator rights and re-launches itself elevated if needed.
-2. Verifies that the backup folder exists and contains `.inf` files.
-3. Installs everything with:
-
-```bat
-pnputil /add-driver "%BACKUP_DIR%\*.inf" /subdirs /install
-```
-
-## Exit Codes and Messages
-
-The backup script's PowerShell step returns these codes:
-
-| Code | Meaning |
-|---|---|
-| `0` | All display drivers were exported successfully |
-| `1` | Reading the driver list failed, or at least one export failed |
-| `2` | No third-party Display class drivers were found |
-
-## Notes
-
-- Only **third-party** display drivers are backed up. The built-in *Microsoft Basic Display Adapter* driver is part of Windows and is not exported.
-- The restore script installs **every** driver package inside the backup folder. Keep only the drivers you actually want to restore in it.
-- If the backup folder is missing or contains no `.inf` files, the restore script stops with a clear message and changes nothing.
-- A restart is recommended after restoring.
-
-## Troubleshooting
-
-| Problem | What to try |
-|---|---|
-| `Get-WindowsDriver failed` | Make sure the script runs elevated and that Windows is healthy (`sfc /scannow`, `DISM /Online /Cleanup-Image /RestoreHealth`). |
-| `No third-party Display class drivers found` | Your PC is probably using the generic Microsoft driver. Install the GPU vendor's driver first, then run the backup again. |
-| `Display backup directory not found` | Run the backup first, or copy your saved folder back to the expected path. |
-| The window closes too quickly | The scripts wait 5 seconds before closing. Run them from an open Command Prompt to keep the output on screen. |
+Released under the [Apache License 2.0](LICENSE). See [SECURITY.md](SECURITY.md)
+for the security policy and legal disclaimer; report issues through the
+repository's Issues tab.
