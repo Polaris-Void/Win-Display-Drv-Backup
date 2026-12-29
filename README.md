@@ -35,12 +35,16 @@ English | [فارسی](README.FA.md)
   `N` changes nothing.
 
 Both scripts self-elevate (UAC) — cancelling the UAC prompt changes
-nothing and the script says so. Backup asks for confirmation before
-writing anything (and asks again, explicitly, when older packages are
-already in the folder), prints per-driver status with an exported/failed
-count, and Restore shows PnPUtil's own per-package output. They distinguish
+nothing and the script says so. The first (unelevated) process waits for
+the elevated copy and exits with the same exit code, so a caller checking
+`errorlevel` sees the real result. Backup asks for one confirmation before
+writing anything (that single confirmation explicitly says it will add to
+the existing packages when older ones are already in the folder), prints
+per-driver status with an exported/failed count, and Restore shows
+PnPUtil's own per-package output. They distinguish
 “no third-party display drivers found” from real errors, and close after
-5 seconds. Exit code `3010` from PnPUtil is reported as success with a
+5 seconds on normal completion or confirmation cancellation; cancelling
+or failing UAC elevation instead waits for a key press. Exit code `3010` from PnPUtil is reported as success with a
 restart required, not as a failure.
 
 ## Features
@@ -77,8 +81,10 @@ restore needs the backup folder at `%SystemDrive%\Backup_Display_Driver`.
 > installer you downloaded.
 >
 > ⚠️ **Backups accumulate.** Running `Backup.bat` again into the same
-> folder keeps older driver versions next to the new ones — nothing is
-> replaced or deleted — and Restore installs all of them. The script
+> folder is meant to keep older driver versions next to the new ones and
+> Restore installs all of them; if PnPUtil refuses to export over an
+> already-present package folder, that driver is reported as an error
+> instead. The script
 > warns and asks for confirmation when the folder already contains
 > packages; for a clean backup,
 > rename or delete the old folder first, then run Backup again.
