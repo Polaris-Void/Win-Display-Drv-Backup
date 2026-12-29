@@ -1,18 +1,38 @@
 @echo off
-setlocal EnableExtensions EnableDelayedExpansion
+setlocal EnableExtensions DisableDelayedExpansion
 title Display Driver Restore Utility
 
 :: --- Privilege Check ---
+:: The script path is handed to PowerShell through an environment
+:: variable, never interpolated into the command text, so a path
+:: containing an apostrophe (or any other special character) cannot
+:: break or alter the elevation command. Delayed expansion is still
+:: off here, so "!" in the path is literal too. The "elevated"
+:: argument marks the relaunched copy: if it still has no admin
+:: rights, it reports that instead of requesting UAC forever.
 net session >nul 2>&1
-if %errorLevel% NEQ 0 (
-    echo [INFO] Requesting Administrator privileges...
-    powershell -NoProfile -Command "try { Start-Process -FilePath '%~f0' -Verb RunAs -ErrorAction Stop } catch { exit 1 }"
-    if !errorlevel! NEQ 0 (
-        echo [WARN] Administrator elevation was cancelled or failed. Nothing was changed.
-        pause
-    )
-    exit /b
-)
+if not errorlevel 1 goto :ADMIN_OK
+if "%~1"=="elevated" goto :ELEVATION_FAILED
+echo [INFO] Requesting Administrator privileges...
+set "POLARIS_SELF=%~f0"
+powershell -NoProfile -Command "try { Start-Process -FilePath $env:POLARIS_SELF -ArgumentList 'elevated' -Verb RunAs -ErrorAction Stop } catch { exit 1 }"
+if errorlevel 1 goto :ELEVATION_CANCELLED
+exit /b 0
+
+:ELEVATION_FAILED
+echo [ERROR] Still not running as administrator after elevation.
+echo [ERROR] Nothing was changed. Run this script as administrator manually.
+pause
+exit /b 1
+
+:ELEVATION_CANCELLED
+echo [WARN] Administrator elevation was cancelled or failed. Nothing was changed.
+pause
+exit /b 1
+
+:ADMIN_OK
+setlocal EnableExtensions EnableDelayedExpansion
+set "RESULT=1"
 
 :: --- Configuration ---
 set "BACKUP_DIR=%SystemDrive%\Backup_Display_Driver"
@@ -34,19 +54,22 @@ if not exist "%BACKUP_DIR%" (
 
 dir /s /b "%BACKUP_DIR%\*.inf" >nul 2>&1
 if !errorlevel! NEQ 0 (
-    echo [WARN] No INF files found in backup directory.
+    echo [WARN] No INF files found in backup directory. Nothing to install.
+    set "RESULT=3"
     goto :END
 )
 
 :: --- Confirmation ---
 set /a INF_COUNT=0
 for /r "%BACKUP_DIR%" %%F in (*.inf) do set /a INF_COUNT+=1
-echo [WARN] %INF_COUNT% driver package^(s^) in this folder will be installed,
-echo [WARN] including any older versions accumulated from earlier backups.
+echo [WARN] %INF_COUNT% INF file^(s^) found in this folder. Every driver
+echo [WARN] package under it will be installed, including any older
+echo [WARN] versions accumulated from earlier backups.
 echo [WARN] Only continue if you trust every package in the folder.
 choice /C YN /N /M "Install these Display drivers now? [Y/N] "
 if !errorlevel! NEQ 1 (
     echo [INFO] Restore cancelled. Nothing was changed.
+    set "RESULT=2"
     goto :END
 )
 
@@ -61,15 +84,20 @@ echo ---------------------------------------------------
 if "%PNP_EXIT%"=="0" (
     echo [SUCCESS] Display drivers restored successfully.
     echo [INFO] A system restart is recommended to apply changes.
+    set "RESULT=0"
 ) else if "%PNP_EXIT%"=="3010" (
     echo [SUCCESS] Display drivers restored successfully.
     echo [INFO] Windows reports a restart is required ^(exit code 3010^).
     echo [INFO] Restart the computer to finish applying the drivers.
+    set "RESULT=0"
 ) else (
     echo [ERROR] Display driver restoration failed with exit code %PNP_EXIT%.
+    echo [ERROR] Some packages may still have installed; see the pnputil
+    echo [ERROR] output above for which ones succeeded or were rejected.
+    set "RESULT=1"
 )
 
 :END
 echo.
 timeout /t 5
-exit /b
+exit /b %RESULT%
