@@ -27,18 +27,23 @@ English | [فارسی](README.FA.md)
   `%SystemDrive%\Backup_Display_Driver` (usually `C:\Backup_Display_Driver`).
   In-box Microsoft basic display drivers are intentionally skipped.
 - **Restore** — verifies the backup folder exists and contains `.inf`
-  files, then installs every package under it (subfolders included) with
-  `pnputil /add-driver … /subdirs /install`.
+  files, shows how many packages it found and asks for a `Y/N`
+  confirmation, then installs every package under it (subfolders
+  included) with `pnputil /add-driver … /subdirs /install`. Answering
+  `N` changes nothing.
 
-Both scripts self-elevate (UAC), print per-driver status, distinguish
+Both scripts self-elevate (UAC) — cancelling the UAC prompt changes
+nothing and the script says so — print per-driver status, distinguish
 “no third-party display drivers found” from real errors, and close after
-5 seconds.
+5 seconds. Exit code `3010` from PnPUtil is reported as success with a
+restart required, not as a failure.
 
 ## Features
 
 - Display-class only — no bloated full-driver-store dump
 - Native tools only: `pnputil` + PowerShell's `Get-WindowsDriver`
-- Clear exit reporting: success / none found / failure with code
+- Clear exit reporting: success / none found / failure with code; `3010` = success, restart required
+- Restore asks for confirmation (with the package count) before installing
 - Restore validates the backup before touching anything
 - Fully offline; the backup is plain driver packages you can copy anywhere
 
@@ -56,13 +61,21 @@ restore needs the backup folder at `C:\Backup_Display_Driver`.
 2. Copy `C:\Backup_Display_Driver` somewhere safe — another drive or USB.
    A backup on the partition you are about to format is not a backup.
 3. **After** the reinstall: put the folder back at
-   `C:\Backup_Display_Driver`, run `Restore.bat`, approve UAC.
-4. Restart Windows so the restored display driver takes over.
+   `C:\Backup_Display_Driver`, run `Restore.bat`, approve UAC and
+   confirm with `Y` when asked.
+4. Restart Windows so the restored display driver takes over (required
+   if the script reports exit code `3010`).
 
 > ⚠️ **Restore installs every `.inf` under the backup folder.** Only put
 > driver packages there that you trust and that match your hardware.
 > Driver packages are kernel-level code — treat the backup folder like an
 > installer you downloaded.
+>
+> ⚠️ **Backups accumulate.** Running `Backup.bat` again into the same
+> folder keeps older driver versions next to the new ones — nothing is
+> replaced or deleted — and Restore installs all of them. The script
+> warns when the folder already contains packages; for a clean backup,
+> rename or delete the old folder first, then run Backup again.
 
 ## Exactly what changes
 

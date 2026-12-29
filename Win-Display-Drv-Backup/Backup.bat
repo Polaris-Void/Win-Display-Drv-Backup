@@ -6,7 +6,11 @@ title Display Driver Backup Utility
 net session >nul 2>&1
 if %errorLevel% NEQ 0 (
     echo [INFO] Requesting Administrator privileges...
-    powershell -NoProfile -Command "Start-Process -FilePath '%~f0' -Verb RunAs"
+    powershell -NoProfile -Command "try { Start-Process -FilePath '%~f0' -Verb RunAs -ErrorAction Stop } catch { exit 1 }"
+    if !errorlevel! NEQ 0 (
+        echo [WARN] Administrator elevation was cancelled or failed. Nothing was changed.
+        pause
+    )
     exit /b
 )
 
@@ -28,6 +32,15 @@ if not exist "%BACKUP_DIR%" (
         echo [ERROR] Failed to create directory. Check permissions.
         goto :END
     )
+)
+
+:: --- Warn about accumulated older packages ---
+dir /s /b "%BACKUP_DIR%\*.inf" >nul 2>&1
+if !errorlevel! EQU 0 (
+    echo [WARN] The backup folder already contains driver packages.
+    echo [WARN] Older versions are kept, not replaced, and Restore installs
+    echo [WARN] every package in the folder. For a clean backup, rename or
+    echo [WARN] delete the old folder first, then run Backup again.
 )
 
 :: --- Execute Backup ---
