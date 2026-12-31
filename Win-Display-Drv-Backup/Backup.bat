@@ -14,6 +14,13 @@ set "BACKUP_DIR=%SystemDrive%\Backup_Display_Driver"
 :: rights, it reports that instead of requesting UAC forever.
 net session >nul 2>&1
 if not errorlevel 1 goto :ADMIN_OK
+:: net session also fails when the Server service is disabled, even for
+:: a real administrator. Fall back to checking the elevated
+:: Administrators role through PowerShell before requesting UAC, so an
+:: already-elevated admin is not sent to a dead end. An unelevated
+:: admin (split token) does not pass this check and still gets UAC.
+powershell -NoProfile -Command "try { $id=[System.Security.Principal.WindowsIdentity]::GetCurrent(); $p=New-Object System.Security.Principal.WindowsPrincipal($id); if($p.IsInRole([System.Security.Principal.WindowsBuiltInRole]::Administrator)){ exit 0 }; exit 1 } catch { exit 1 }" >nul 2>&1
+if not errorlevel 1 goto :ADMIN_OK
 if "%~1"=="elevated" goto :ELEVATION_FAILED
 echo [INFO] Requesting Administrator privileges...
 set "POLARIS_SELF=%~f0"
@@ -29,7 +36,7 @@ exit /b %ELEV_EXIT%
 
 :ELEVATION_FAILED
 echo [ERROR] Still not running as administrator after elevation.
-echo [ERROR] Nothing was changed. Run this script as administrator manually.
+echo [ERROR] Nothing was changed. Run this script as administrator manually; if it still fails, PowerShell may be blocked.
 pause
 exit /b 1
 
@@ -39,8 +46,22 @@ pause
 exit /b 1
 
 :ADMIN_OK
-setlocal EnableExtensions EnableDelayedExpansion
 set "RESULT=1"
+:: The backup path must be a real folder. A FILE with that name is a
+:: clear error up front, not a vague DISM/PnPUtil failure later. If it
+:: is a junction/symlink, resolve and show the real target before the
+:: confirmation, so export/install never silently goes elsewhere.
+:: This runs before delayed expansion, so "!" in a target path stays
+:: literal when it is stored.
+if exist "%BACKUP_DIR%" if not exist "%BACKUP_DIR%\" (
+    echo [ERROR] The backup path exists but is a file, not a folder:
+    echo %BACKUP_DIR%
+    echo [ERROR] Rename or delete that file yourself first, then retry.
+    goto :END
+)
+set "BACKUP_REAL="
+for /f "delims=" %%R in ('powershell -NoProfile -Command "try { $i=Get-Item -LiteralPath $env:BACKUP_DIR -Force -ErrorAction Stop; if(($i.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0){ if($i.Target){ $i.Target } else { 'LINK' } } } catch { }" 2^>nul') do set "BACKUP_REAL=%%R"
+setlocal EnableExtensions EnableDelayedExpansion
 
 
 cls
@@ -49,6 +70,7 @@ echo           DISPLAY DRIVER BACKUP UTILITY
 echo ===================================================
 echo.
 echo [STATUS] Target Directory: %BACKUP_DIR%
+if defined BACKUP_REAL echo [WARN] That path is a junction/symlink; real target: !BACKUP_REAL!
 
 :: --- Warn about accumulated older packages ---
 set "EXISTING=0"
@@ -74,7 +96,7 @@ if !errorlevel! NEQ 1 (
 )
 
 :: --- Create Directory ---
-if not exist "%BACKUP_DIR%" (
+if not exist "%BACKUP_DIR%\" (
     echo [INFO] Creating backup directory...
     mkdir "%BACKUP_DIR%" >nul 2>&1
     if !errorlevel! NEQ 0 (
@@ -105,5 +127,5 @@ if "%PS_EXIT%"=="0" (
 
 :END
 echo.
-timeout /t 5
+timeout /t 5 2>nul
 exit /b %RESULT%
