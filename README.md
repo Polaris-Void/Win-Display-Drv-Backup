@@ -60,7 +60,13 @@ restart required, not as a failure.
 ## Requirements
 
 Windows 10/11 with PowerShell (built in) and administrator rights
-(requested via UAC). Backup needs a third-party GPU driver installed;
+(requested via UAC). The administrator check tries `net session` first
+and falls back to a PowerShell Administrators-role check, so a disabled
+Server service does not block an already-elevated administrator; if
+PowerShell itself is blocked, that fallback cannot run. If the backup
+path exists as a file, both scripts stop with a clear error; if it is a
+junction/symlink, its real target (resolved via PowerShell) is shown
+before the confirmation. Backup needs a third-party GPU driver installed;
 restore needs the backup folder at `%SystemDrive%\Backup_Display_Driver`.
 
 ## Usage
